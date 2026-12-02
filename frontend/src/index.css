@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+}
+
+/* ============================================================
+   AgentOps Multi-Sample Glassmorphism Design System
+   ============================================================ */
+
+.glass-shell[data-theme="violet"] {
+  --g-bg: radial-gradient(ellipse 85% 60% at 20% 10%, #24164f 0%, #0e0b22 50%, #070612 100%);
+  --g-orb-1: rgba(139, 92, 246, 0.24);
+  --g-orb-2: rgba(56, 189, 248, 0.16);
+  --g-surface: rgba(22, 18, 46, 0.62);
+  --g-surface-alt: rgba(30, 24, 62, 0.56);
+  --g-surface-hover: rgba(45, 36, 90, 0.65);
+  --g-border: rgba(255, 255, 255, 0.12);
+  --g-border-strong: rgba(167, 139, 250, 0.35);
+  --g-text: #f8fafc;
+  --g-text-muted: #cbd5e1;
+  --g-text-dim: #94a3b8;
+  --g-accent: #8b5cf6;
+  --g-accent-soft: rgba(139, 92, 246, 0.22);
+  --g-input: rgba(15, 12, 34, 0.72);
+  --g-shadow: 0 18px 45px rgba(4, 3, 15, 0.48);
+  color: var(--g-text);
+  background: var(--g-bg);
+}
+
+.glass-shell[data-theme="aurora"] {
+  --g-bg: radial-gradient(ellipse 85% 60% at 80% 10%, #0c3547 0%, #071926 52%, #040d14 100%);
+  --g-orb-1: rgba(6, 182, 212, 0.22);
+  --g-orb-2: rgba(16, 185, 129, 0.18);
+  --g-surface: rgba(10, 30, 46, 0.62);
+  --g-surface-alt: rgba(14, 42, 62, 0.55);
+  --g-surface-hover: rgba(20, 58, 84, 0.68);
+  --g-border: rgba(165, 243, 252, 0.14);
+  --g-border-strong: rgba(34, 211, 238, 0.38);
+  --g-text: #f0fdfa;
+  --g-text-muted: #cbd5e1;
+  --g-text-dim: #94a3b8;
+  --g-accent: #06b6d4;
+  --g-accent-soft: rgba(6, 182, 212, 0.2);
+  --g-input: rgba(6, 20, 32, 0.75);
+  --g-shadow: 0 18px 45px rgba(2, 12, 20, 0.52);
+  color: var(--g-text);
+  background: var(--g-bg);
+}
+
+.glass-shell[data-theme="crystal"] {
+  --g-bg: linear-gradient(135deg, #e0e7ff 0%, #f0f9ff 42%, #fae8ff 100%);
+  --g-orb-1: rgba(99, 102, 241, 0.24);
+  --g-orb-2: rgba(236, 72, 153, 0.16);
+  --g-surface: rgba(255, 255, 255, 0.62);
+  --g-surface-alt: rgba(255, 255, 255, 0.45);
+  --g-surface-hover: rgba(255, 255, 255, 0.82);
+  --g-border: rgba(255, 255, 255, 0.78);
+  --g-border-strong: rgba(99, 102, 241, 0.35);
+  --g-text: #0f172a;
+  --g-text-muted: #334155;
+  --g-text-dim: #64748b;
+  --g-accent: #4f46e5;
+  --g-accent-soft: rgba(79, 70, 229, 0.12);
+  --g-input: rgba(255, 255, 255, 0.78);
+  --g-shadow: 0 12px 36px rgba(79, 70, 229, 0.1);
+  color: var(--g-text);
+  background: var(--g-bg);
+}
+
+.glass-panel {
+  background: var(--g-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--g-border);
+  box-shadow: var(--g-shadow);
+}
+
+/* Harmonize all standard Tailwind cards/tables/inputs inside glass-main across all 13 pages */
+.glass-main .bg-white {
+  background-color: var(--g-surface) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--g-shadow);
+}
+
+.glass-main .bg-slate-50,
+.glass-main .bg-slate-50\/70,
+.glass-main .bg-indigo-50\/70,
+.glass-main .bg-indigo-50 {
+  background-color: var(--g-surface-alt) !important;
+}
+
+.glass-main .bg-slate-100 {
+  background-color: var(--g-accent-soft) !important;
+}
+
+.glass-main .border-slate-200,
+.glass-main .border-slate-100,
+.glass-main .border-slate-300,
+.glass-main .border-indigo-200 {
+  border-color: var(--g-border) !important;
+}
+
+.glass-main .divide-slate-100 > :not(:last-child),
+.glass-main .divide-slate-200 > :not(:last-child) {
+  border-color: var(--g-border) !important;
+}
+
+.glass-main .hover\:bg-slate-50:hover,
+.glass-main .hover\:bg-slate-100:hover,
+.glass-main .hover\:bg-slate-200:hover {
+  background-color: var(--g-surface-hover) !important;
+}
+
+.glass-main .text-slate-900,
+.glass-main .text-slate-800 {
+  color: var(--g-text) !important;
+}
+
+.glass-main .text-slate-700,
+.glass-main .text-slate-600 {
+  color: var(--g-text-muted) !important;
+}
+
+.glass-main .text-slate-500,
+.glass-main .text-slate-400 {
+  color: var(--g-text-dim) !important;
+}
+
+.glass-shell[data-theme="violet"] .glass-main .text-indigo-700,
+.glass-shell[data-theme="violet"] .glass-main .text-indigo-600,
+.glass-shell[data-theme="violet"] .glass-main .text-indigo-800,
+.glass-shell[data-theme="violet"] .glass-main .text-indigo-900 {
+  color: #c4b5fd !important;
+}
+
+.glass-shell[data-theme="aurora"] .glass-main .text-indigo-700,
+.glass-shell[data-theme="aurora"] .glass-main .text-indigo-600,
+.glass-shell[data-theme="aurora"] .glass-main .text-indigo-800,
+.glass-shell[data-theme="aurora"] .glass-main .text-indigo-900 {
+  color: #67e8f9 !important;
+}
+
+.glass-shell[data-theme="violet"] .glass-main .text-emerald-700,
+.glass-shell[data-theme="aurora"] .glass-main .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+.glass-shell[data-theme="violet"] .glass-main .text-rose-700,
+.glass-shell[data-theme="violet"] .glass-main .text-rose-600,
+.glass-shell[data-theme="aurora"] .glass-main .text-rose-700,
+.glass-shell[data-theme="aurora"] .glass-main .text-rose-600 {
+  color: #fda4af !important;
+}
+
+.glass-shell[data-theme="violet"] .glass-main .text-amber-700,
+.glass-shell[data-theme="violet"] .glass-main .text-amber-600,
+.glass-shell[data-theme="aurora"] .glass-main .text-amber-700,
+.glass-shell[data-theme="aurora"] .glass-main .text-amber-600 {
+  color: #fcd34d !important;
+}
+
+.glass-shell[data-theme="violet"] .glass-main .bg-amber-50,
+.glass-shell[data-theme="aurora"] .glass-main .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+  border-color: rgba(251, 191, 36, 0.3) !important;
+}
+
+.glass-shell[data-theme="violet"] .glass-main .bg-rose-50,
+.glass-shell[data-theme="violet"] .glass-main .bg-rose-50\/40,
+.glass-shell[data-theme="aurora"] .glass-main .bg-rose-50,
+.glass-shell[data-theme="aurora"] .glass-main .bg-rose-50\/40 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+.glass-shell[data-theme="violet"] .glass-main .bg-emerald-50,
+.glass-shell[data-theme="violet"] .glass-main .bg-emerald-50\/40,
+.glass-shell[data-theme="violet"] .glass-main .bg-emerald-50\/70,
+.glass-shell[data-theme="aurora"] .glass-main .bg-emerald-50,
+.glass-shell[data-theme="aurora"] .glass-main .bg-emerald-50\/40,
+.glass-shell[data-theme="aurora"] .glass-main .bg-emerald-50\/70 {
+  background-color: rgba(16, 185, 129, 0.13) !important;
+}
+
+.glass-main input,
+.glass-main select,
+.glass-main textarea {
+  background-color: var(--g-input) !important;
+  color: var(--g-text) !important;
+  border-color: var(--g-border) !important;
+}
+
+.glass-main input::placeholder,
+.glass-main textarea::placeholder {
+  color: var(--g-text-dim) !important;
+}
+
+/* Recharts dark-glass legibility */
+.glass-shell[data-theme="violet"] .recharts-text,
+.glass-shell[data-theme="aurora"] .recharts-text {
+  fill: #cbd5e1 !important;
+}
+
+.glass-shell[data-theme="violet"] .recharts-cartesian-grid line,
+.glass-shell[data-theme="aurora"] .recharts-cartesian-grid line {
+  stroke: rgba(255, 255, 255, 0.08) !important;
+}
+
+.glass-shell[data-theme="violet"] .recharts-default-tooltip,
+.glass-shell[data-theme="aurora"] .recharts-default-tooltip {
+  background-color: rgba(15, 12, 34, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 12px !important;
+  color: #f8fafc !important;
+}
