@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext.jsx';
+import { resolveApiBaseUrl } from '../api/client.js';
 
 const SocketContext = createContext(null);
 
 function getSocketBaseUrl() {
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-  return apiUrl.replace(/\/api\/?$/, '');
+  return resolveApiBaseUrl().replace(/\/api\/?$/, '');
 }
 
 const ALL_EVENTS = [

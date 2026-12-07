@@ -1,6 +1,6 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import { env, isOriginAllowed } from '../config/env.js';
 import { User } from '../models/index.js';
 
 let ioInstance = null;
@@ -11,7 +11,7 @@ let ioInstance = null;
 export function initSocketIO(httpServer) {
   ioInstance = new Server(httpServer, {
     cors: {
-      origin: env.corsOrigin,
+      origin: (origin, callback) => callback(null, isOriginAllowed(origin)),
       credentials: true,
     },
   });

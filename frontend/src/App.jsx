@@ -1,8 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
-import { ThemeProvider } from './context/ThemeContext.jsx';
 import { SocketProvider } from './context/SocketContext.jsx';
 import { Layout } from './components/Layout.jsx';
+import { HomePage } from './pages/HomePage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { OrdersPage } from './pages/OrdersPage.jsx';
@@ -20,29 +20,30 @@ import { ArchitecturePage } from './pages/ArchitecturePage.jsx';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="p-8 text-sm text-slate-400">Restoring session...</div>;
+  if (loading) return <div className="p-8 text-sm text-slate-500">Restoring session...</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
   return children;
 }
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <SocketProvider>
-          <BrowserRouter>
+    <AuthProvider>
+      <SocketProvider>
+        <BrowserRouter>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <Layout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<DashboardPage />} />
+            <Route path="/" element={<Layout />}>
+              <Route index element={<HomePage />} />
+              <Route path="architecture" element={<ArchitecturePage />} />
+              <Route path="login" element={<LoginPage />} />
+              <Route
+                path="dashboard"
+                element={
+                  <ProtectedRoute>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="orders"
                 element={
@@ -91,7 +92,14 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="agents" element={<AgentMonitoringPage />} />
+              <Route
+                path="agents"
+                element={
+                  <ProtectedRoute>
+                    <AgentMonitoringPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="approvals"
                 element={
@@ -108,7 +116,6 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="architecture" element={<ArchitecturePage />} />
               <Route
                 path="users"
                 element={
@@ -125,12 +132,11 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
-        </SocketProvider>
-      </AuthProvider>
-    </ThemeProvider>
+      </SocketProvider>
+    </AuthProvider>
   );
 }
