@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export function resolveApiBaseUrl() {
-  const configured = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const configured = import.meta.env.VITE_API_URL || 'http://localhost:5050/api';
   if (typeof window !== 'undefined' && /localhost|127\.0\.0\.1/.test(configured)) {
     const host = window.location.hostname;
     if (host && host !== 'localhost' && host !== '127.0.0.1') {

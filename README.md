@@ -149,3 +149,30 @@ npm run build
 - **Standalone MongoDB Fallback:** Multi-document ACID transactions engage automatically on replica-set MongoDB (`--replSet rs0` in `docker-compose.yml`), falling back cleanly to sequential operations on standalone local MongoDB.
 - **Future Improvements:** Live ERP/SAP webhooks, automated email/Slack/WhatsApp approval notifications, and multi-warehouse inventory transfer routing.
 
+---
+
+## 8. Cloud Deployment (MongoDB Atlas + Render + Vercel / Netlify)
+
+### Step 1: Database (MongoDB Atlas — Free M0 Cluster)
+1. Create a free cluster on [MongoDB Atlas](https://www.mongodb.com/atlas) and allow network access (`0.0.0.0/0` for Render/Railway).
+2. Copy your connection string (`mongodb+srv://<user>:<password>@cluster.mongodb.net/agentops`).
+
+### Step 2: Backend + Socket.IO (Render Blueprint via `render.yaml`)
+1. Push this repository to GitHub.
+2. In [Render](https://render.com), click **New + → Blueprint** and select your GitHub repo (`render.yaml` is included in the root).
+3. Set the prompted environment variables:
+   - `MONGODB_URI`: Your MongoDB Atlas URI
+   - `CORS_ORIGIN`: Your deployed frontend URL (e.g., `https://agentops.vercel.app`) — wildcard patterns like `https://*.vercel.app` are supported
+   - `GEMINI_API_KEY`: *(optional)* Google Gemini API key
+4. Deploy. On first boot, the backend connects to Atlas, seeds all demo users and enterprise data automatically (`AUTO_SEED=true`), and exposes `/api/health`.
+
+### Step 3: Frontend (Vercel or Netlify)
+1. Import the GitHub repository in **Vercel** (or **Netlify**) and set **Root Directory** to `frontend`.
+2. Build settings:
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+3. Add environment variable:
+   - `VITE_API_URL`: `https://<your-render-backend>.onrender.com/api`
+4. Deploy (`frontend/vercel.json` and `frontend/public/_redirects` handle client-side React Router paths automatically).
+
+

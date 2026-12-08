@@ -42,7 +42,7 @@ const orderSchema = new mongoose.Schema(
       index: true,
     },
     dedupeKey: { type: String, index: true },
-    sourceType: { type: String, enum: ['MANUAL', 'NL_GEMINI', 'NL_FALLBACK', 'SEED'], default: 'MANUAL' },
+    sourceType: { type: String, enum: ['MANUAL', 'NL_GROQ', 'NL_GEMINI', 'NL_FALLBACK', 'SEED'], default: 'MANUAL' },
     rawPrompt: { type: String, default: '' },
     totalOrderValue: { type: Number, default: 0 },
     orchestrationStatus: {

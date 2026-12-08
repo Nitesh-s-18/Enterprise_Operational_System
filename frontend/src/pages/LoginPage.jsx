@@ -59,7 +59,15 @@ export function LoginPage() {
       }
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.error || 'Authentication failed');
+      if (!err.response) {
+        setError('Cannot reach AgentOps backend server. Ensure the backend is running on port 5050.');
+      } else {
+        setError(
+          err.response?.data?.details?.[0]?.message ||
+            err.response?.data?.error ||
+            `Authentication failed (HTTP ${err.response.status})`
+        );
+      }
     } finally {
       setSubmitting(false);
     }

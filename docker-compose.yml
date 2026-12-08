@@ -30,6 +30,8 @@ services:
       JWT_EXPIRES_IN: 7d
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
       CORS_ORIGIN: http://localhost:3000
       AUTO_SEED: "true"
     depends_on:

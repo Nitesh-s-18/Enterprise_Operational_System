@@ -11,17 +11,56 @@ const ParsedOrderSchema = z.object({
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional().default('MEDIUM'),
 });
 
-async function getActiveGeminiClient() {
+/**
+ * Returns the active LLM client (prefers Groq if GROQ_API_KEY is set, otherwise Gemini).
+ * Falls back cleanly to null (deterministic rules) if neither key is configured or AI is disabled.
+ */
+async function getActiveLlmClient() {
   const settings = await Setting.findOne({ key: 'GLOBAL' }).lean();
   if (settings && settings.geminiEnabled === false) return null;
-  if (!env.geminiApiKey || env.geminiApiKey.trim() === '') return null;
 
-  return new ChatGoogleGenerativeAI({
-    apiKey: env.geminiApiKey,
-    model: env.geminiModel || 'gemini-2.0-flash',
-    temperature: 0.1,
-    maxRetries: 1,
-  });
+  if (env.groqApiKey && env.groqApiKey.trim() !== '') {
+    return {
+      provider: 'GROQ',
+      nlSource: 'NL_GROQ',
+      async invoke(messages) {
+        const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${env.groqApiKey.trim()}`,
+          },
+          body: JSON.stringify({
+            model: env.groqModel || 'openai/gpt-oss-20b',
+            temperature: 0.1,
+            messages,
+          }),
+        });
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`Groq API error ${resp.status}: ${errText}`);
+        }
+        const json = await resp.json();
+        return { content: json.choices?.[0]?.message?.content || '' };
+      },
+    };
+  }
+
+  if (env.geminiApiKey && env.geminiApiKey.trim() !== '') {
+    const gemini = new ChatGoogleGenerativeAI({
+      apiKey: env.geminiApiKey.trim(),
+      model: env.geminiModel || 'gemini-2.0-flash',
+      temperature: 0.1,
+      maxRetries: 1,
+    });
+    return {
+      provider: 'GEMINI',
+      nlSource: 'NL_GEMINI',
+      invoke: (messages) => gemini.invoke(messages),
+    };
+  }
+
+  return null;
 }
 
 /**
@@ -34,7 +73,6 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
     throw new Error('Order prompt cannot be empty');
   }
 
-  // Extract quantity + product hint
   const qtyMatch = clean.match(/(\d+)\s+(?:units?\s+of\s+)?([a-zA-Z0-9\s\-"]+?)(\s+(?:within|by|in|before|for|due|$))/i);
   let quantity = 10;
   let productQuery = '';
@@ -47,7 +85,6 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
     if (anyNum) quantity = parseInt(anyNum[1], 10);
   }
 
-  // Match known product by name or alias
   let matchedProduct = knownProducts.find((p) => {
     const lower = clean.toLowerCase();
     if (lower.includes(p.name.toLowerCase())) return true;
@@ -62,7 +99,6 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
     );
   }
 
-  // Match known customer or extract prefix before requires/needs/wants/ordered
   let matchedCustomer = knownCustomers.find((c) => clean.toLowerCase().includes(c.name.toLowerCase()));
   let customerName = matchedCustomer?.name || '';
 
@@ -71,7 +107,6 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
     customerName = custMatch ? custMatch[1].trim() : knownCustomers[0]?.name || 'Enterprise Client';
   }
 
-  // Days until due
   const daysMatch = clean.match(/(?:within|in)\s+(\d+)\s+days?/i);
   const weeksMatch = clean.match(/(?:within|in)\s+(\d+)\s+weeks?/i);
   let daysUntilDue = 10;
@@ -97,11 +132,11 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
 }
 
 /**
- * Parses a plain-English order via Gemini API with Zod validation and rule-based fallback.
+ * Parses a plain-English order via Groq or Gemini API with Zod validation and rule-based fallback.
  */
 export async function parseNaturalLanguageOrder(prompt, knownCustomers = [], knownProducts = []) {
   try {
-    const client = await getActiveGeminiClient();
+    const client = await getActiveLlmClient();
     if (!client) {
       return fallbackParseNaturalLanguageOrder(prompt, knownCustomers, knownProducts);
     }
@@ -123,7 +158,7 @@ export async function parseNaturalLanguageOrder(prompt, knownCustomers = [], kno
 
     const rawText = typeof response.content === 'string' ? response.content : JSON.stringify(response.content);
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('Gemini output did not contain JSON');
+    if (!jsonMatch) throw new Error('LLM output did not contain JSON');
 
     const candidate = JSON.parse(jsonMatch[0]);
     const validated = ParsedOrderSchema.parse(candidate);
@@ -147,7 +182,7 @@ export async function parseNaturalLanguageOrder(prompt, knownCustomers = [], kno
       productQuery: matchedProduct?.name || validated.productQuery,
       matchedCustomerId: matchedCustomer?._id || null,
       matchedProductId: matchedProduct?._id || null,
-      sourceType: 'NL_GEMINI',
+      sourceType: client.nlSource,
     };
   } catch {
     return fallbackParseNaturalLanguageOrder(prompt, knownCustomers, knownProducts);
@@ -169,7 +204,7 @@ export async function explainVendorSelection({ materialName, shortageQty, select
   }`.trim();
 
   try {
-    const client = await getActiveGeminiClient();
+    const client = await getActiveLlmClient();
     if (!client) return { explanation: deterministicExplanation, provider: 'RULE_FALLBACK' };
 
     const res = await client.invoke([
@@ -187,7 +222,7 @@ export async function explainVendorSelection({ materialName, shortageQty, select
     if (text.length < 20 || text.length > 600) {
       return { explanation: deterministicExplanation, provider: 'RULE_FALLBACK' };
     }
-    return { explanation: text, provider: 'GEMINI' };
+    return { explanation: text, provider: client.provider };
   } catch {
     return { explanation: deterministicExplanation, provider: 'RULE_FALLBACK' };
   }
@@ -206,7 +241,7 @@ export async function generateManagementSummary(report) {
   ].join(' ');
 
   try {
-    const client = await getActiveGeminiClient();
+    const client = await getActiveLlmClient();
     if (!client) return { summary: deterministicSummary, provider: 'RULE_FALLBACK' };
 
     const res = await client.invoke([
@@ -221,7 +256,7 @@ export async function generateManagementSummary(report) {
     if (text.length < 30 || text.length > 900) {
       return { summary: deterministicSummary, provider: 'RULE_FALLBACK' };
     }
-    return { summary: text, provider: 'GEMINI' };
+    return { summary: text, provider: client.provider };
   } catch {
     return { summary: deterministicSummary, provider: 'RULE_FALLBACK' };
   }
@@ -247,7 +282,7 @@ export async function generateBusinessInsights(kpis) {
   const fallback = insights.length ? insights.join(' ') : 'All enterprise supply-chain, finance, and operations metrics are operating within healthy thresholds.';
 
   try {
-    const client = await getActiveGeminiClient();
+    const client = await getActiveLlmClient();
     if (!client) return { insights: fallback, provider: 'RULE_FALLBACK' };
 
     const res = await client.invoke([
@@ -261,7 +296,7 @@ export async function generateBusinessInsights(kpis) {
     if (text.length < 20 || text.length > 1200) {
       return { insights: fallback, provider: 'RULE_FALLBACK' };
     }
-    return { insights: text, provider: 'GEMINI' };
+    return { insights: text, provider: client.provider };
   } catch {
     return { insights: fallback, provider: 'RULE_FALLBACK' };
   }
