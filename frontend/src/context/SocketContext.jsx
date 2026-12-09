@@ -48,7 +48,19 @@ export function SocketProvider({ children }) {
       return;
     }
 
-    const socket = io(getSocketBaseUrl(), {
+    const socketUrl = getSocketBaseUrl();
+    let isVercelServerless = false;
+    try {
+      isVercelServerless = /vercel\.app$/i.test(new URL(socketUrl).hostname);
+    } catch {
+      isVercelServerless = false;
+    }
+    if (isVercelServerless) {
+      setConnected(false);
+      return;
+    }
+
+    const socket = io(socketUrl, {
       auth: { token },
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 10,
