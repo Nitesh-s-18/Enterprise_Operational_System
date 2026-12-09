@@ -39,7 +39,8 @@ export async function listOrders(req, res, next) {
 
     const orders = await Order.find(filter)
       .populate('customer product')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
     res.json({ orders });
   } catch (err) {
     next(err);
@@ -67,9 +68,9 @@ export async function getOrderDetail(req, res, next) {
 export async function getOrderMetadata(req, res, next) {
   try {
     const [customers, products, boms] = await Promise.all([
-      Customer.find({}).sort({ name: 1 }),
-      Product.find({}).sort({ name: 1 }),
-      BillOfMaterials.find({}).populate('items.material'),
+      Customer.find({}).sort({ name: 1 }).lean(),
+      Product.find({}).sort({ name: 1 }).lean(),
+      BillOfMaterials.find({}).populate('items.material').lean(),
     ]);
     res.json({ customers, products, boms });
   } catch (err) {

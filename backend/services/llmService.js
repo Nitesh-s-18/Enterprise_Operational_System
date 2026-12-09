@@ -11,12 +11,26 @@ const ParsedOrderSchema = z.object({
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional().default('MEDIUM'),
 });
 
+let cachedGlobalSetting = null;
+const insightsCache = new Map();
+
+async function getGlobalSettingsCached() {
+  if (env.nodeEnv !== 'test' && cachedGlobalSetting && cachedGlobalSetting.expiresAt > Date.now()) {
+    return cachedGlobalSetting.value;
+  }
+  const settings = await Setting.findOne({ key: 'GLOBAL' }).lean();
+  if (env.nodeEnv !== 'test') {
+    cachedGlobalSetting = { value: settings, expiresAt: Date.now() + 15000 };
+  }
+  return settings;
+}
+
 /**
  * Returns the active LLM client (prefers Groq if GROQ_API_KEY is set, otherwise Gemini).
  * Falls back cleanly to null (deterministic rules) if neither key is configured or AI is disabled.
  */
 async function getActiveLlmClient() {
-  const settings = await Setting.findOne({ key: 'GLOBAL' }).lean();
+  const settings = await getGlobalSettingsCached();
   if (settings && settings.geminiEnabled === false) return null;
 
   if (env.groqApiKey && env.groqApiKey.trim() !== '') {
@@ -30,6 +44,7 @@ async function getActiveLlmClient() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${env.groqApiKey.trim()}`,
           },
+          signal: AbortSignal.timeout(7000),
           body: JSON.stringify({
             model: env.groqModel || 'openai/gpt-oss-20b',
             temperature: 0.1,
@@ -266,6 +281,12 @@ export async function generateManagementSummary(report) {
  * Generates executive dashboard insights from live KPIs.
  */
 export async function generateBusinessInsights(kpis) {
+  const cacheKey = `${kpis.totalOrders}|${kpis.openOrders}|${kpis.pendingApprovals}|${kpis.lowStockAlerts}|${kpis.flaggedTransactions}|${kpis.delayedOrders}|${kpis.atRiskOrders}`;
+  const cached = env.nodeEnv !== 'test' ? insightsCache.get(cacheKey) : null;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
   const insights = [];
   if (kpis.lowStockAlerts > 0) {
     insights.push(`${kpis.lowStockAlerts} inventory material(s) are below reorder point and require replenishment monitoring.`);
@@ -296,7 +317,12 @@ export async function generateBusinessInsights(kpis) {
     if (text.length < 20 || text.length > 1200) {
       return { insights: fallback, provider: 'RULE_FALLBACK' };
     }
-    return { insights: text, provider: client.provider };
+    const result = { insights: text, provider: client.provider };
+    if (env.nodeEnv !== 'test') {
+      if (insightsCache.size > 50) insightsCache.clear();
+      insightsCache.set(cacheKey, { value: result, expiresAt: Date.now() + 60000 });
+    }
+    return result;
   } catch {
     return { insights: fallback, provider: 'RULE_FALLBACK' };
   }

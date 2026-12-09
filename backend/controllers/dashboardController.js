@@ -32,7 +32,7 @@ export async function getDashboardSummary(req, res, next) {
     ] = await Promise.all([
       Order.find({}).sort({ createdAt: -1 }).lean(),
       Inventory.find({}).lean(),
-      PurchaseOrder.find({}).populate('supplier material').lean(),
+      PurchaseOrder.find({}).lean(),
       Payment.find({}).lean(),
       FinancialTransaction.find({}).lean(),
       Approval.find({}).lean(),
@@ -84,9 +84,11 @@ export async function getDashboardSummary(req, res, next) {
     }));
 
     // Chart 3: Procurement expenditure by supplier & PO value by risk tier
+    const suppliersById = new Map(suppliers.map((s) => [String(s._id), s]));
     const spendBySupplierMap = {};
     for (const po of pos) {
-      const sName = po.supplier?.name || 'Supplier';
+      const sObj = suppliersById.get(String(po.supplier));
+      const sName = sObj?.name || 'Supplier';
       spendBySupplierMap[sName] = (spendBySupplierMap[sName] || 0) + Number(po.totalAmount || 0);
     }
     const procurementExpenditure = Object.entries(spendBySupplierMap).map(([supplier, amount]) => ({

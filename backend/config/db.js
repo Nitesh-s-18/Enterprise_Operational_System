@@ -3,23 +3,44 @@ import mongoose from 'mongoose';
 import { env } from './env.js';
 
 let transactionSupported = null;
+let connectPromise = null;
+
+const MONGO_OPTIONS = {
+  maxPoolSize: 10,
+  minPoolSize: 1,
+  serverSelectionTimeoutMS: 8000,
+  connectTimeoutMS: 8000,
+  socketTimeoutMS: 20000,
+  family: 4,
+};
 
 export async function connectDB(uri = env.mongodbUri) {
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
-  try {
-    await mongoose.connect(uri);
-  } catch (err) {
-    if (uri.startsWith('mongodb+srv://') && /querySrv|ECONNREFUSED|ENOTFOUND/i.test(err?.message || '')) {
-      dns.setServers(['8.8.8.8', '1.1.1.1']);
-      await mongoose.connect(uri);
-    } else {
-      throw err;
-    }
+  if (connectPromise) {
+    return connectPromise;
   }
-  await detectTransactionSupport();
-  return mongoose.connection;
+
+  connectPromise = (async () => {
+    try {
+      await mongoose.connect(uri, MONGO_OPTIONS);
+    } catch (err) {
+      if (uri.startsWith('mongodb+srv://') && /querySrv|ECONNREFUSED|ENOTFOUND/i.test(err?.message || '')) {
+        dns.setServers(['8.8.8.8', '1.1.1.1']);
+        await mongoose.connect(uri, MONGO_OPTIONS);
+      } else {
+        throw err;
+      }
+    }
+    return mongoose.connection;
+  })();
+
+  try {
+    return await connectPromise;
+  } finally {
+    connectPromise = null;
+  }
 }
 
 export async function detectTransactionSupport() {

@@ -29,9 +29,11 @@ function daysFromNow(days) {
 }
 
 export async function seedDatabase({ force = false } = {}) {
-  const existingUsers = await User.countDocuments();
-  if (existingUsers > 0 && !force) {
-    return { seeded: false, message: 'Database already seeded' };
+  if (!force) {
+    const existingUsers = await User.estimatedDocumentCount();
+    if (existingUsers > 0) {
+      return { seeded: false, message: 'Database already seeded' };
+    }
   }
 
   // Clear all collections deterministically when force=true or empty DB

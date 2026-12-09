@@ -27,7 +27,8 @@ export async function listApprovals(req, res, next) {
         populate: { path: 'supplier material' },
       })
       .populate('order decisionBy requestedBy')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     res.json({ approvals });
   } catch (err) {

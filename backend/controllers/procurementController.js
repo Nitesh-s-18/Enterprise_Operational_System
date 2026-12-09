@@ -6,10 +6,10 @@ import { reselectAlternativeVendor } from '../services/syncService.js';
 export async function listProcurementData(req, res, next) {
   try {
     const [purchaseOrders, suppliers, quotations, materials] = await Promise.all([
-      PurchaseOrder.find({}).populate('order supplier material department').sort({ createdAt: -1 }),
-      Supplier.find({}).sort({ rating: -1 }),
-      SupplierQuotation.find({}).populate('supplier material'),
-      Inventory.find({}).sort({ materialId: 1 }),
+      PurchaseOrder.find({}).populate('order supplier material department').sort({ createdAt: -1 }).lean(),
+      Supplier.find({}).sort({ rating: -1 }).lean(),
+      SupplierQuotation.find({}).populate('supplier material').lean(),
+      Inventory.find({}).sort({ materialId: 1 }).lean(),
     ]);
 
     res.json({ purchaseOrders, suppliers, quotations, materials });

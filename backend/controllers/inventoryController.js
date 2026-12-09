@@ -4,9 +4,11 @@ import { syncAfterInventoryChange } from '../services/syncService.js';
 
 export async function listInventory(req, res, next) {
   try {
-    const settings = await Setting.findOne({ key: 'GLOBAL' }).lean();
+    const [settings, items] = await Promise.all([
+      Setting.findOne({ key: 'GLOBAL' }).lean(),
+      Inventory.find({}).sort({ materialId: 1 }).lean(),
+    ]);
     const safetyStockZ = settings?.safetyStockZ ?? 1.65;
-    const items = await Inventory.find({}).sort({ materialId: 1 });
     const enriched = assignAbcClassifications(items, safetyStockZ);
 
     const summary = {
