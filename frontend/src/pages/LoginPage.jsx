@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Mail, Lock, Eye, EyeOff, User as UserIcon, Shield, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { resolveApiBaseUrl } from '../api/client.js';
 
 const DEMO_ACCOUNTS = [
   { role: 'ADMIN', email: 'admin@agentops.io', label: 'Admin' },
@@ -60,7 +61,13 @@ export function LoginPage() {
       navigate('/dashboard');
     } catch (err) {
       if (!err.response) {
-        setError('Cannot reach AgentOps backend server. Ensure the backend is running on port 5050.');
+        const target = resolveApiBaseUrl();
+        const isHosted = typeof window !== 'undefined' && !/localhost|127\.0\.0\.1|^(10\.|192\.168\.|172\.)/.test(window.location.hostname);
+        setError(
+          isHosted && /localhost|127\.0\.0\.1/.test(target)
+            ? `This Vercel site does not have VITE_API_URL set yet (it is trying to reach ${target}). Deploy your backend and set VITE_API_URL in Vercel.`
+            : `Cannot reach AgentOps backend at ${target}. Ensure the backend is running on port 5050.`
+        );
       } else {
         setError(
           err.response?.data?.details?.[0]?.message ||

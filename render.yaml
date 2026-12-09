@@ -21,7 +21,7 @@ services:
       - key: MONGODB_URI
         sync: false
       - key: CORS_ORIGIN
-        sync: false
+        value: https://enterprise-operational-system.vercel.app
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL

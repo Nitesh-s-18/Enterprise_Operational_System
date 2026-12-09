@@ -11,7 +11,7 @@ export const env = {
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
   groqApiKey: process.env.GROQ_API_KEY || '',
   groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
-  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5175',
+  corsOrigin: process.env.CORS_ORIGIN || 'https://enterprise-operational-system.vercel.app,http://localhost:5175',
   autoSeed: process.env.AUTO_SEED === 'true',
 };
 

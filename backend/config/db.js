@@ -1,3 +1,4 @@
+import dns from 'dns';
 import mongoose from 'mongoose';
 import { env } from './env.js';
 
@@ -7,7 +8,16 @@ export async function connectDB(uri = env.mongodbUri) {
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
-  await mongoose.connect(uri);
+  try {
+    await mongoose.connect(uri);
+  } catch (err) {
+    if (uri.startsWith('mongodb+srv://') && /querySrv|ECONNREFUSED|ENOTFOUND/i.test(err?.message || '')) {
+      dns.setServers(['8.8.8.8', '1.1.1.1']);
+      await mongoose.connect(uri);
+    } else {
+      throw err;
+    }
+  }
   await detectTransactionSupport();
   return mongoose.connection;
 }
