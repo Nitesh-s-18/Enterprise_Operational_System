@@ -30,6 +30,15 @@ export function createApp() {
     app.use(morgan('dev'));
   }
 
+  app.get('/', (req, res) => {
+    res.json({
+      status: 'OK',
+      service: 'AgentOps Backend',
+      health: '/api/health',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
   app.get('/api/health', (req, res) => {
     res.json({ status: 'OK', service: 'AgentOps Backend', timestamp: new Date().toISOString() });
   });
