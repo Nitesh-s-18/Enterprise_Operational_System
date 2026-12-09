@@ -33,7 +33,7 @@ const MODULE_NAV = [
 ];
 
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const socketCtx = useSocket();
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,12 +55,12 @@ export function Layout() {
   };
 
   useEffect(() => {
-    if (user) {
+    if (user && !loading) {
       fetchNotifications();
-    } else {
+    } else if (!user) {
       setNotifications([]);
     }
-  }, [user]);
+  }, [user, loading]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
