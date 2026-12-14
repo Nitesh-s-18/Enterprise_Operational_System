@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { api } from '../api/client.js';
+import { api } from '../components/api.js';
 
 const AuthContext = createContext(null);
 

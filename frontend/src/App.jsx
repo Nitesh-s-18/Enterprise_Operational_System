@@ -14,8 +14,8 @@ import { OperationsPage } from './pages/OperationsPage.jsx';
 import { AgentMonitoringPage } from './pages/AgentMonitoringPage.jsx';
 import { ApprovalsPage } from './pages/ApprovalsPage.jsx';
 import { ReportsPage } from './pages/ReportsPage.jsx';
-import { UsersPage } from './pages/UsersPage.jsx';
-import { SettingsPage } from './pages/SettingsPage.jsx';
+import { UsersPage } from './pages/Admin/UsersPage.jsx';
+import { SettingsPage } from './pages/Admin/SettingsPage.jsx';
 import { ArchitecturePage } from './pages/ArchitecturePage.jsx';
 
 function ProtectedRoute({ children, roles }) {

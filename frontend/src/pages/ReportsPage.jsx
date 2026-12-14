@@ -12,7 +12,7 @@ import {
   Bar,
 } from 'recharts';
 import { BarChart3 } from 'lucide-react';
-import { api } from '../api/client.js';
+import { api } from '../components/api.js';
 import { useSyncRefresh } from '../context/SocketContext.jsx';
 
 export function ReportsPage() {

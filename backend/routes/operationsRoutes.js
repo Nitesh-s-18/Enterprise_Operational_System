@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listOperationsData, updateTaskProgress } from '../controllers/operationsController.js';
+import { listOperationsData, updateTaskProgress } from '../controller/operationsController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { taskProgressSchema } from '../validators/schemas.js';

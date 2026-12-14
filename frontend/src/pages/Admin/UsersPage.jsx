@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Users, Plus } from 'lucide-react';
-import { api } from '../api/client.js';
-import { Modal } from '../components/Modal.jsx';
+import { api } from '../../components/api.js';
+import { Modal } from '../../components/Modal.jsx';
 
 export function UsersPage() {
   const [users, setUsers] = useState([]);

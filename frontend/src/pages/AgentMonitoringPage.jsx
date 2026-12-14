@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bot, RefreshCw, Activity } from 'lucide-react';
-import { api } from '../api/client.js';
+import { api } from '../components/api.js';
 import { useSyncRefresh } from '../context/SocketContext.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 

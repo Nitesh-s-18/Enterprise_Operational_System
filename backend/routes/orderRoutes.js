@@ -7,7 +7,7 @@ import {
   parseNaturalLanguage,
   triggerOrchestration,
   updateOrderStatus,
-} from '../controllers/orderController.js';
+} from '../controller/orderController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { createOrderSchema, nlOrderSchema, updateOrderStatusSchema } from '../validators/schemas.js';

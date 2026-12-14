@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Landmark, Flag, CheckCircle, Plus } from 'lucide-react';
-import { api } from '../api/client.js';
+import { api } from '../components/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSyncRefresh } from '../context/SocketContext.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';

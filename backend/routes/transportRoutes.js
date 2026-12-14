@@ -3,7 +3,7 @@ import {
   listTransportData,
   simulateVehicleAllocation,
   updateShipmentStatus,
-} from '../controllers/transportController.js';
+} from '../controller/transportController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { shipmentStatusSchema } from '../validators/schemas.js';

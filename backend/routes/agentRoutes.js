@@ -5,7 +5,7 @@ import {
   markNotificationRead,
   getSettings,
   updateSettings,
-} from '../controllers/agentController.js';
+} from '../controller/agentController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { settingsSchema } from '../validators/schemas.js';

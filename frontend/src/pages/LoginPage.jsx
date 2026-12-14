@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { Mail, Lock, Eye, EyeOff, User as UserIcon, Shield, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { resolveApiBaseUrl } from '../api/client.js';
+import { resolveApiBaseUrl } from '../components/api.js';
 
 const DEMO_ACCOUNTS = [
   { role: 'ADMIN', email: 'admin@agentops.io', label: 'Admin' },

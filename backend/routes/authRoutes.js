@@ -7,7 +7,7 @@ import {
   updateUserRole,
   listDepartments,
   createDepartment,
-} from '../controllers/authController.js';
+} from '../controller/authController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { registerSchema, loginSchema } from '../validators/schemas.js';

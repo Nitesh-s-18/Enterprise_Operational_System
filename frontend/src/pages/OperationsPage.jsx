@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Factory, AlertOctagon, Clock } from 'lucide-react';
-import { api } from '../api/client.js';
+import { api } from '../components/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSyncRefresh } from '../context/SocketContext.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';

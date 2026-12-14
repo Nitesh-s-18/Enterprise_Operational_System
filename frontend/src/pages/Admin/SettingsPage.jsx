@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Settings as SettingsIcon, Save } from 'lucide-react';
-import { api } from '../api/client.js';
-import { useAuth } from '../context/AuthContext.jsx';
+import { api } from '../../components/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 export function SettingsPage() {
   const { user } = useAuth();

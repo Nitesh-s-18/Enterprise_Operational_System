@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listFinanceData, settlePayment, createFinancialTransaction } from '../controllers/financeController.js';
+import { listFinanceData, settlePayment, createFinancialTransaction } from '../controller/financeController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { createFinancialTxSchema } from '../validators/schemas.js';

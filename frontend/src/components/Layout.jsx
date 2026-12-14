@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSocket, useSyncRefresh } from '../context/SocketContext.jsx';
-import { api } from '../api/client.js';
+import { api } from './api.js';
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Home', public: true },

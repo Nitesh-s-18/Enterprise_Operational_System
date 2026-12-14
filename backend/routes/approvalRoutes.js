@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listApprovals, decideApproval } from '../controllers/approvalController.js';
+import { listApprovals, decideApproval } from '../controller/approvalController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { approvalDecisionSchema } from '../validators/schemas.js';

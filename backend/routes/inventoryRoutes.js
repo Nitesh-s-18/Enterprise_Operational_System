@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listInventory, updateInventoryItem } from '../controllers/inventoryController.js';
+import { listInventory, updateInventoryItem } from '../controller/inventoryController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 import { validateBody } from '../middleware/validateMiddleware.js';
 import { inventoryUpdateSchema } from '../validators/schemas.js';

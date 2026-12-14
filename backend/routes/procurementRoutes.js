@@ -4,7 +4,7 @@ import {
   compareSuppliersForMaterial,
   getNextBestVendor,
   switchPOToNextBestVendor,
-} from '../controllers/procurementController.js';
+} from '../controller/procurementController.js';
 import { authenticate, authorizeRoles } from '../middleware/authMiddleware.js';
 
 const router = Router();
