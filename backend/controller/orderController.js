@@ -80,23 +80,53 @@ export async function getOrderMetadata(req, res, next) {
 
 export async function createOrder(req, res, next) {
   try {
-    const { customerId, productId, quantity, dueDate, priority, autoOrchestrate } = req.validatedBody;
+    const {
+      customerId,
+      customCustomerName,
+      productId,
+      customProductName,
+      quantity,
+      dueDate,
+      priority,
+      autoOrchestrate,
+    } = req.validatedBody;
     const parsedDue = new Date(dueDate);
     if (parsedDue.getTime() < Date.now() - 86400000) {
       return res.status(400).json({ error: 'Due date cannot be in the past' });
     }
 
-    const [customer, product, bom] = await Promise.all([
-      Customer.findById(customerId),
+    const useCustomCustomer = !customerId || customerId === '__custom__';
+    let customer = null;
+    if (useCustomCustomer) {
+      const cleanName = String(customCustomerName || '').trim();
+      const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      customer = await Customer.findOne({ name: new RegExp(`^${escaped}$`, 'i') });
+      if (!customer) {
+        customer = await Customer.create({
+          customerCode: `CUST-${Date.now().toString().slice(-5)}`,
+          name: cleanName,
+          industry: 'Enterprise',
+          contactEmail: `orders@${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 18) || 'client'}.com`,
+          city: 'Bengaluru',
+          tier: 'STANDARD',
+        });
+      }
+    }
+
+    const [resolvedCustomer, product, bom] = await Promise.all([
+      customer ? Promise.resolve(customer) : Customer.findById(customerId),
       Product.findById(productId),
       BillOfMaterials.findOne({ product: productId }).populate('items.material'),
     ]);
+    customer = resolvedCustomer;
 
     if (!customer) return res.status(404).json({ error: 'Customer not found' });
     if (!product) return res.status(404).json({ error: 'Product not found' });
 
+    const finalProductName = String(customProductName || '').trim() || product.name;
+
     // Prevent duplicate order submission within 2 minutes with identical signature
-    const dedupeKey = `${customer._id}-${product._id}-${quantity}-${parsedDue.toISOString().slice(0, 10)}`;
+    const dedupeKey = `${customer._id}-${product._id}-${finalProductName}-${quantity}-${parsedDue.toISOString().slice(0, 10)}`;
     const recentDup = await Order.findOne({
       dedupeKey,
       createdAt: { $gte: new Date(Date.now() - 2 * 60000) },
@@ -123,7 +153,7 @@ export async function createOrder(req, res, next) {
       customer: customer._id,
       customerName: customer.name,
       product: product._id,
-      productName: product.name,
+      productName: finalProductName,
       quantity,
       dueDate: parsedDue,
       promisedDeliveryDate: parsedDue,
@@ -164,17 +194,20 @@ export async function createOrder(req, res, next) {
 export async function parseNaturalLanguage(req, res, next) {
   try {
     const { prompt, autoOrchestrate } = req.validatedBody;
-    const [customers, products] = await Promise.all([Customer.find({}), Product.find({})]);
+    const [customers, products] = await Promise.all([
+      Customer.find({}).sort({ name: 1 }),
+      Product.find({}).sort({ name: 1 }),
+    ]);
     const parsed = await parseNaturalLanguageOrder(prompt, customers, products);
 
-    const customer =
+    let customer =
       customers.find((c) => String(c._id) === String(parsed.matchedCustomerId)) ||
-      customers.find((c) => c.name.toLowerCase() === parsed.customerName.toLowerCase()) ||
-      customers[0];
+      customers.find((c) => parsed.customerName && c.name.toLowerCase() === parsed.customerName.toLowerCase()) ||
+      null;
 
-    const product =
-      products.find((p) => String(p._id) === String(parsed.matchedProductId)) ||
-      products[0];
+    const matchedProduct =
+      products.find((p) => String(p._id) === String(parsed.matchedProductId)) || null;
+    const product = matchedProduct || products[0];
 
     const dueDate = new Date(Date.now() + parsed.daysUntilDue * 86400000);
 
@@ -182,12 +215,54 @@ export async function parseNaturalLanguage(req, res, next) {
       return res.json({
         parsed: {
           ...parsed,
-          customerId: customer?._id,
-          customerName: customer?.name || parsed.customerName,
-          productId: product?._id,
-          productName: product?.name || parsed.productQuery,
+          customerId: customer?._id || null,
+          customerName: customer?.name || parsed.customerName || '',
+          isCustomCustomer: !customer && Boolean(parsed.customerName),
+          productId: matchedProduct?._id || product?._id,
+          productName: matchedProduct?.name || parsed.productQuery,
+          isCustomProduct: !matchedProduct && Boolean(parsed.productQuery),
           dueDate: dueDate.toISOString().slice(0, 10),
         },
+      });
+    }
+
+    if (!customer && parsed.customerName) {
+      const escaped = parsed.customerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      customer = await Customer.findOne({ name: new RegExp(`^${escaped}$`, 'i') });
+      if (!customer) {
+        const code = `CUST-${Date.now().toString().slice(-5)}`;
+        customer = await Customer.create({
+          customerCode: code,
+          name: parsed.customerName,
+          industry: 'Enterprise',
+          contactEmail: `orders@${parsed.customerName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 18) || 'client'}.com`,
+          city: 'Bengaluru',
+          tier: 'STANDARD',
+        });
+      }
+    } else if (!customer) {
+      customer = customers[0];
+    }
+
+    const bom = await BillOfMaterials.findOne({ product: product._id }).populate('items.material');
+    const bomPreview = (bom?.items || []).map((b) => ({
+      material: b.material._id,
+      materialId: b.material.materialId,
+      materialName: b.material.name,
+      requiredQty: Math.ceil(b.quantityPerUnit * parsed.quantity),
+      reservedQty: 0,
+      shortageQty: 0,
+    }));
+
+    const dedupeKey = `${customer._id}-${product._id}-${parsed.quantity}-${dueDate.toISOString().slice(0, 10)}`;
+    const recentDup = await Order.findOne({
+      dedupeKey,
+      createdAt: { $gte: new Date(Date.now() - 2 * 60000) },
+      status: { $ne: 'Cancelled' },
+    });
+    if (recentDup) {
+      return res.status(409).json({
+        error: `Duplicate order blocked: ${recentDup.orderId} already exists with identical parameters.`,
       });
     }
 
@@ -197,15 +272,17 @@ export async function parseNaturalLanguage(req, res, next) {
       customer: customer._id,
       customerName: customer.name,
       product: product._id,
-      productName: product.name,
+      productName: matchedProduct?.name || parsed.productQuery || product.name,
       quantity: parsed.quantity,
       dueDate,
       promisedDeliveryDate: dueDate,
       priority: parsed.priority || 'MEDIUM',
       status: 'Received',
+      dedupeKey,
       sourceType: parsed.sourceType,
       rawPrompt: prompt,
       totalOrderValue: Number((parsed.quantity * product.unitPrice).toFixed(2)),
+      bomSnapshot: bomPreview,
       createdBy: req.user._id,
       timeline: [
         {

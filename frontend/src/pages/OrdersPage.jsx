@@ -29,7 +29,9 @@ export function OrdersPage() {
   const { register, handleSubmit, setValue, watch, reset } = useForm({
     defaultValues: {
       customerId: '',
+      customCustomerName: '',
       productId: '',
+      customProductName: '',
       quantity: 100,
       dueDate: new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10),
       priority: 'MEDIUM',
@@ -37,7 +39,9 @@ export function OrdersPage() {
     },
   });
 
+  const selectedCustomerId = watch('customerId');
   const selectedProductId = watch('productId');
+  const customProductName = watch('customProductName');
   const selectedQty = Number(watch('quantity') || 0);
 
   const loadData = async () => {
@@ -80,12 +84,21 @@ export function OrdersPage() {
     try {
       const { data } = await api.post('/orders/parse-nl', { prompt: nlPrompt, autoOrchestrate: false });
       const p = data.parsed;
-      if (p.customerId) setValue('customerId', p.customerId);
+      if (p.isCustomCustomer && p.customerName) {
+        setValue('customerId', '__custom__');
+        setValue('customCustomerName', p.customerName);
+      } else if (p.customerId) {
+        setValue('customerId', p.customerId);
+        setValue('customCustomerName', '');
+      }
       if (p.productId) setValue('productId', p.productId);
+      setValue('customProductName', p.isCustomProduct && p.productName ? p.productName : '');
       setValue('quantity', p.quantity);
       setValue('dueDate', p.dueDate);
       setValue('priority', p.priority || 'MEDIUM');
-      setBanner(`AI parsed (${p.sourceType}): ${p.quantity}x ${p.productName} for ${p.customerName}, due ${p.dueDate}`);
+      setBanner(
+        `AI parsed (${p.sourceType}): ${p.quantity}x ${p.productName} for ${p.customerName || 'Default Customer'}, due ${p.dueDate}`
+      );
     } catch (err) {
       setError(err.response?.data?.error || 'NL parsing failed');
     } finally {
@@ -298,10 +311,20 @@ export function OrdersPage() {
                       {c.name} ({c.tier})
                     </option>
                   ))}
+                  <option value="__custom__">+ Custom / New Customer</option>
                 </select>
+                {selectedCustomerId === '__custom__' && (
+                  <input
+                    {...register('customCustomerName', { required: selectedCustomerId === '__custom__' })}
+                    placeholder="Enter custom customer name..."
+                    className="mt-2 w-full px-3 py-2 text-sm border border-indigo-300 rounded-lg bg-indigo-50/40"
+                  />
+                )}
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Product</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Product {customProductName ? '(BOM Template)' : ''}
+                </label>
                 <select {...register('productId', { required: true })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
                   {meta.products.map((p) => (
                     <option key={p._id} value={p._id}>
@@ -309,6 +332,13 @@ export function OrdersPage() {
                     </option>
                   ))}
                 </select>
+                {customProductName && (
+                  <input
+                    {...register('customProductName')}
+                    placeholder="Extracted custom product name..."
+                    className="mt-2 w-full px-3 py-2 text-sm border border-indigo-300 rounded-lg bg-indigo-50/40"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Quantity</label>

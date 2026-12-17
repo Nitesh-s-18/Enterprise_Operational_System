@@ -14,14 +14,21 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-export const createOrderSchema = z.object({
-  customerId: z.string().min(1),
-  productId: z.string().min(1),
-  quantity: z.coerce.number().int().positive(),
-  dueDate: z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid dueDate'),
-  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional().default('MEDIUM'),
-  autoOrchestrate: z.boolean().optional().default(true),
-});
+export const createOrderSchema = z
+  .object({
+    customerId: z.string().optional().default(''),
+    customCustomerName: z.string().max(120).optional().default(''),
+    productId: z.string().min(1),
+    customProductName: z.string().max(140).optional().default(''),
+    quantity: z.coerce.number().int().positive(),
+    dueDate: z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid dueDate'),
+    priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional().default('MEDIUM'),
+    autoOrchestrate: z.boolean().optional().default(true),
+  })
+  .refine(
+    (d) => (d.customerId && d.customerId !== '__custom__') || (d.customCustomerName && d.customCustomerName.trim().length >= 2),
+    { message: 'Customer selection or custom customer name is required' }
+  );
 
 export const nlOrderSchema = z.object({
   prompt: z.string().min(5).max(500),

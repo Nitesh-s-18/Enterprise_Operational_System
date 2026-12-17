@@ -1,28 +1,58 @@
+import mongoose from 'mongoose';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { Setting } from '../models/index.js';
 
+const VALID_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+
+function normalizePriority(val, rawPrompt = '') {
+  const s = String(val || '').trim().toUpperCase();
+  if (VALID_PRIORITIES.includes(s)) return s;
+  if (/CRIT|ASAP|IMMEDIATE/.test(s)) return 'CRITICAL';
+  if (/URGENT|HIGH/.test(s)) return 'HIGH';
+  if (/LOW/.test(s)) return 'LOW';
+  if (/critical|asap|immediately/i.test(rawPrompt)) return 'CRITICAL';
+  if (/urgent|high\s*priority/i.test(rawPrompt)) return 'HIGH';
+  return 'MEDIUM';
+}
+
+function parseQuantityValue(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.max(1, Math.round(val));
+  const cleaned = String(val ?? '').replace(/,/g, '').trim();
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : NaN;
+}
+
 const ParsedOrderSchema = z.object({
-  customerName: z.string().min(2),
-  productQuery: z.string().min(2),
-  quantity: z.number().int().positive(),
-  daysUntilDue: z.number().int().min(1).max(365),
-  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional().default('MEDIUM'),
+  customerName: z.string().nullable().optional().transform((v) => {
+    const s = String(v ?? '').trim();
+    return /^(null|none|n\/a|unknown|unspecified)$/i.test(s) ? '' : s;
+  }),
+  productQuery: z.string().min(1).transform((v) => v.trim()),
+  quantity: z.preprocess(parseQuantityValue, z.number().int().positive()),
+  daysUntilDue: z.coerce.number().int().min(0).max(365).optional(),
+  dueDate: z.string().nullable().optional(),
+  priority: z.string().optional(),
 });
 
 let cachedGlobalSetting = null;
 const insightsCache = new Map();
 
 async function getGlobalSettingsCached() {
+  if (mongoose.connection.readyState !== 1) return null;
   if (env.nodeEnv !== 'test' && cachedGlobalSetting && cachedGlobalSetting.expiresAt > Date.now()) {
     return cachedGlobalSetting.value;
   }
-  const settings = await Setting.findOne({ key: 'GLOBAL' }).lean();
-  if (env.nodeEnv !== 'test') {
-    cachedGlobalSetting = { value: settings, expiresAt: Date.now() + 15000 };
+  try {
+    const settings = await Setting.findOne({ key: 'GLOBAL' }).lean();
+    if (env.nodeEnv !== 'test') {
+      cachedGlobalSetting = { value: settings, expiresAt: Date.now() + 15000 };
+    }
+    return settings;
+  } catch {
+    return null;
   }
-  return settings;
 }
 
 /**
@@ -37,19 +67,23 @@ async function getActiveLlmClient() {
     return {
       provider: 'GROQ',
       nlSource: 'NL_GROQ',
-      async invoke(messages) {
+      async invoke(messages, { jsonMode = false } = {}) {
+        const payload = {
+          model: env.groqModel || 'openai/gpt-oss-20b',
+          temperature: 0.1,
+          messages,
+        };
+        if (jsonMode) {
+          payload.response_format = { type: 'json_object' };
+        }
         const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${env.groqApiKey.trim()}`,
           },
-          signal: AbortSignal.timeout(7000),
-          body: JSON.stringify({
-            model: env.groqModel || 'openai/gpt-oss-20b',
-            temperature: 0.1,
-            messages,
-          }),
+          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify(payload),
         });
         if (!resp.ok) {
           const errText = await resp.text();
@@ -78,6 +112,43 @@ async function getActiveLlmClient() {
   return null;
 }
 
+const STOP_WORDS = new Set(['ltd', 'limited', 'inc', 'corp', 'co', 'pvt', 'systems', 'technologies', 'manufacturing', 'enterprise', 'pro', 'industrial']);
+
+function findBestMatch(query, items, getSearchStrings) {
+  const q = String(query || '').trim().toLowerCase();
+  if (q.length < 2 || !items.length) return null;
+
+  const exact = items.find((item) => getSearchStrings(item).some((s) => s.toLowerCase() === q));
+  if (exact) return exact;
+
+  const includesMatch = items.find((item) =>
+    getSearchStrings(item).some((s) => {
+      const sl = s.toLowerCase();
+      return sl.includes(q) || (sl.length >= 2 && q.includes(sl));
+    })
+  );
+  if (includesMatch) return includesMatch;
+
+  const qTokens = q.split(/[^a-z0-9]+/).filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+  if (!qTokens.length) return null;
+
+  let best = null;
+  let bestScore = 0;
+  for (const item of items) {
+    const candidateText = getSearchStrings(item).join(' ').toLowerCase();
+    const candidateTokens = new Set(candidateText.split(/[^a-z0-9]+/).filter((t) => t.length >= 2));
+    let score = 0;
+    for (const tok of qTokens) {
+      if (candidateTokens.has(tok) || candidateText.includes(tok)) score++;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+  return bestScore > 0 ? best : null;
+}
+
 /**
  * Rule-based deterministic fallback parser for plain-English orders.
  * Handles prompts like: "ABC Technologies requires 500 laptops within 12 days."
@@ -88,7 +159,8 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
     throw new Error('Order prompt cannot be empty');
   }
 
-  const qtyMatch = clean.match(/(\d+)\s+(?:units?\s+of\s+)?([a-zA-Z0-9\s\-"]+?)(\s+(?:within|by|in|before|for|due|$))/i);
+  const normalizedNums = clean.replace(/(\d),(\d{3})/g, '$1$2');
+  const qtyMatch = normalizedNums.match(/(\d+)\s+(?:units?\s+of\s+|pcs?\s+of\s+)?([a-zA-Z0-9\s\-"]+?)(\s+(?:within|by|in|before|for|to|from|due|,|$))/i);
   let quantity = 10;
   let productQuery = '';
 
@@ -96,7 +168,7 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
     quantity = parseInt(qtyMatch[1], 10);
     productQuery = qtyMatch[2].trim();
   } else {
-    const anyNum = clean.match(/\b(\d+)\b/);
+    const anyNum = normalizedNums.match(/\b(\d+)\b/);
     if (anyNum) quantity = parseInt(anyNum[1], 10);
   }
 
@@ -107,39 +179,51 @@ export function fallbackParseNaturalLanguageOrder(prompt, knownCustomers = [], k
   });
 
   if (!matchedProduct && productQuery) {
-    matchedProduct = knownProducts.find(
-      (p) =>
-        p.name.toLowerCase().includes(productQuery.toLowerCase()) ||
-        (p.aliases || []).some((a) => productQuery.toLowerCase().includes(a.toLowerCase()))
-    );
+    matchedProduct = findBestMatch(productQuery, knownProducts, (p) => [p.name, ...(p.aliases || [])]);
+  }
+  if (!matchedProduct) {
+    matchedProduct = findBestMatch(clean, knownProducts, (p) => [p.name, ...(p.aliases || [])]);
   }
 
   let matchedCustomer = knownCustomers.find((c) => clean.toLowerCase().includes(c.name.toLowerCase()));
+  if (!matchedCustomer) {
+    matchedCustomer = findBestMatch(
+      clean.match(/(?:for|to|from)\s+([A-Z][A-Za-z0-9\s&.,'-]+)/)?.[1] ||
+        clean.match(/^([A-Z][A-Za-z0-9\s&.,'-]+?)\s+(?:requires|needs|ordered|wants|requests)/i)?.[1] ||
+        '',
+      knownCustomers,
+      (c) => [c.name]
+    );
+  }
   let customerName = matchedCustomer?.name || '';
 
   if (!customerName) {
-    const custMatch = clean.match(/^([A-Z][A-Za-z0-9\s&.,'-]+?)\s+(?:requires|needs|ordered|wants|requests)/i);
-    customerName = custMatch ? custMatch[1].trim() : knownCustomers[0]?.name || 'Enterprise Client';
+    const custMatch =
+      clean.match(/^([A-Z][A-Za-z0-9\s&.,'-]+?)\s+(?:requires|needs|ordered|wants|requests)/i) ||
+      clean.match(/(?:for|to)\s+([A-Z][A-Za-z0-9\s&.,'-]+?)(?:\s+(?:within|in|by|before|due|,|$))/i);
+    customerName = custMatch ? custMatch[1].trim() : '';
   }
 
-  const daysMatch = clean.match(/(?:within|in)\s+(\d+)\s+days?/i);
-  const weeksMatch = clean.match(/(?:within|in)\s+(\d+)\s+weeks?/i);
+  const daysMatch = normalizedNums.match(/(?:within|in|due\s+in)\s+(\d+)\s*(?:days?|d\b)/i);
+  const weeksMatch = normalizedNums.match(/(?:within|in|due\s+in)\s+(\d+)\s*weeks?/i);
+  const isoDateMatch = normalizedNums.match(/\b(\d{4}-\d{2}-\d{2})\b/);
   let daysUntilDue = 10;
   if (daysMatch) daysUntilDue = parseInt(daysMatch[1], 10);
   else if (weeksMatch) daysUntilDue = parseInt(weeksMatch[1], 10) * 7;
+  else if (/\btomorrow\b/i.test(clean)) daysUntilDue = 1;
+  else if (isoDateMatch) {
+    const diff = Math.ceil((new Date(isoDateMatch[1]).getTime() - Date.now()) / 86400000);
+    if (Number.isFinite(diff) && diff >= 1) daysUntilDue = Math.min(365, diff);
+  }
 
-  const urgent = /urgent|asap|critical|immediately|priority/i.test(clean);
-
-  const parsed = ParsedOrderSchema.parse({
-    customerName,
-    productQuery: matchedProduct?.name || productQuery || knownProducts[0]?.name || 'Laptop',
-    quantity: Math.max(1, quantity),
-    daysUntilDue: Math.max(1, daysUntilDue),
-    priority: urgent ? 'HIGH' : 'MEDIUM',
-  });
+  const priority = normalizePriority('', clean);
 
   return {
-    ...parsed,
+    customerName: customerName || knownCustomers[0]?.name || 'Enterprise Client',
+    productQuery: matchedProduct?.name || productQuery || knownProducts[0]?.name || 'Laptop',
+    quantity: Math.max(1, quantity),
+    daysUntilDue: Math.min(365, Math.max(1, daysUntilDue)),
+    priority,
     matchedCustomerId: matchedCustomer?._id || null,
     matchedProductId: matchedProduct?._id || null,
     sourceType: 'NL_FALLBACK',
@@ -156,20 +240,32 @@ export async function parseNaturalLanguageOrder(prompt, knownCustomers = [], kno
       return fallbackParseNaturalLanguageOrder(prompt, knownCustomers, knownProducts);
     }
 
+    const todayIso = new Date().toISOString().slice(0, 10);
     const customerList = knownCustomers.map((c) => c.name).join(', ');
     const productList = knownProducts.map((p) => `${p.name} (aliases: ${(p.aliases || []).join(', ')})`).join('; ');
 
     const systemInstruction = [
-      'Extract enterprise order fields into strict JSON only (no markdown fences).',
+      'Extract enterprise order details into a single valid JSON object only (no markdown fences or extra text).',
+      `Today's date: ${todayIso}`,
       `Known customers: ${customerList}`,
       `Known products: ${productList}`,
-      'Schema: {"customerName": string, "productQuery": string, "quantity": integer > 0, "daysUntilDue": integer >= 1, "priority": "LOW"|"MEDIUM"|"HIGH"|"CRITICAL"}',
+      'Rules:',
+      '- customerName: Use the closest matching name from Known customers, or the exact company name mentioned in the prompt, or null if no customer is mentioned.',
+      '- productQuery: Use the exact matching name from Known products when it matches (via name or aliases), otherwise the requested product text.',
+      '- quantity: Positive integer (strip commas like "1,200" -> 1200).',
+      '- daysUntilDue: Positive integer >= 1. If a specific date is given, compute integer days from Today\'s date; "tomorrow" = 1; if omitted, use 10.',
+      '- dueDate: Optional "YYYY-MM-DD" string if explicitly mentioned in the prompt, otherwise null.',
+      '- priority: Strictly one of "LOW", "MEDIUM", "HIGH", "CRITICAL" ("urgent"/"asap" -> "HIGH" or "CRITICAL", default "MEDIUM").',
+      'Schema: {"customerName": string|null, "productQuery": string, "quantity": integer, "daysUntilDue": integer, "dueDate": string|null, "priority": "LOW"|"MEDIUM"|"HIGH"|"CRITICAL"}',
     ].join('\n');
 
-    const response = await client.invoke([
-      { role: 'system', content: systemInstruction },
-      { role: 'user', content: prompt },
-    ]);
+    const response = await client.invoke(
+      [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: prompt },
+      ],
+      { jsonMode: true }
+    );
 
     const rawText = typeof response.content === 'string' ? response.content : JSON.stringify(response.content);
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -178,23 +274,27 @@ export async function parseNaturalLanguageOrder(prompt, knownCustomers = [], kno
     const candidate = JSON.parse(jsonMatch[0]);
     const validated = ParsedOrderSchema.parse(candidate);
 
-    const matchedCustomer = knownCustomers.find((c) =>
-      c.name.toLowerCase().includes(validated.customerName.toLowerCase()) ||
-      validated.customerName.toLowerCase().includes(c.name.toLowerCase())
-    );
-    const matchedProduct = knownProducts.find((p) => {
-      const q = validated.productQuery.toLowerCase();
-      return (
-        p.name.toLowerCase().includes(q) ||
-        q.includes(p.name.toLowerCase()) ||
-        (p.aliases || []).some((a) => q.includes(a.toLowerCase()) || a.toLowerCase().includes(q))
-      );
-    });
+    let daysUntilDue = validated.daysUntilDue ?? 0;
+    if (validated.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(validated.dueDate)) {
+      const diff = Math.round((new Date(validated.dueDate).getTime() - new Date(todayIso).getTime()) / 86400000);
+      if (diff >= 1 && diff <= 365) daysUntilDue = diff;
+    }
+    if (!daysUntilDue || daysUntilDue < 1) {
+      daysUntilDue = /\btomorrow\b/i.test(prompt) ? 1 : 10;
+    }
+    daysUntilDue = Math.min(365, Math.max(1, daysUntilDue));
+
+    const matchedCustomer = findBestMatch(validated.customerName, knownCustomers, (c) => [c.name]);
+    const matchedProduct =
+      findBestMatch(validated.productQuery, knownProducts, (p) => [p.name, ...(p.aliases || [])]) ||
+      findBestMatch(prompt, knownProducts, (p) => [p.name, ...(p.aliases || [])]);
 
     return {
-      ...validated,
-      customerName: matchedCustomer?.name || validated.customerName,
+      customerName: matchedCustomer?.name || validated.customerName || '',
       productQuery: matchedProduct?.name || validated.productQuery,
+      quantity: validated.quantity,
+      daysUntilDue,
+      priority: normalizePriority(validated.priority, prompt),
       matchedCustomerId: matchedCustomer?._id || null,
       matchedProductId: matchedProduct?._id || null,
       sourceType: client.nlSource,
@@ -222,15 +322,43 @@ export async function explainVendorSelection({ materialName, shortageQty, select
     const client = await getActiveLlmClient();
     if (!client) return { explanation: deterministicExplanation, provider: 'RULE_FALLBACK' };
 
+    const allPrices = [selectedVendor.unitPrice, ...alternatives.map((a) => a.unitPrice)];
+    const isLowestPrice = selectedVendor.unitPrice <= Math.min(...allPrices);
+    const concisePayload = {
+      materialName,
+      shortageQty,
+      selectedVendor: {
+        name: selectedVendor.supplierName,
+        weightedScore: selectedVendor.weightedScore,
+        unitPriceINR: selectedVendor.unitPrice,
+        isLowestPriceAmongCandidates: isLowestPrice,
+        leadDays: selectedVendor.leadDays,
+        rating: selectedVendor.rating,
+        onTimePct: Math.round((selectedVendor.onTimeRate || 0) * 100),
+        delayRiskPct: selectedVendor.delayRisk?.delayRiskPct,
+        landedCostINR: selectedVendor.landedCost,
+        meetsDeadline: selectedVendor.meetsDeadline,
+      },
+      nextBest: alternatives[0]
+        ? {
+            name: alternatives[0].supplierName,
+            weightedScore: alternatives[0].weightedScore,
+            unitPriceINR: alternatives[0].unitPrice,
+            leadDays: alternatives[0].leadDays,
+            meetsDeadline: alternatives[0].meetsDeadline,
+          }
+        : null,
+    };
+
     const res = await client.invoke([
       {
         role: 'system',
         content:
-          'You are an enterprise procurement advisor. Explain in 2 concise sentences why the top-scored vendor was chosen using ONLY the exact numbers provided. Do not invent numbers.',
+          'You are an enterprise procurement advisor. Explain in 2 concise plain-text sentences why selectedVendor was chosen using ONLY exact supplied figures in INR (₹) and percentages (%). Never claim lowest unit price unless isLowestPriceAmongCandidates is true.',
       },
       {
         role: 'user',
-        content: JSON.stringify({ materialName, shortageQty, selectedVendor, nextBest: alternatives[0] || null }),
+        content: JSON.stringify(concisePayload),
       },
     ]);
     const text = String(res.content || '').trim();
@@ -309,11 +437,12 @@ export async function generateBusinessInsights(kpis) {
     const res = await client.invoke([
       {
         role: 'system',
-        content: 'Provide 3 short bulleted executive insights based strictly on the provided enterprise KPIs.',
+        content:
+          'Provide 3 short plain-text bulleted executive insights based strictly on the provided enterprise KPIs. All monetary values (inventoryValue, outstandingPayments) are in Indian Rupees (₹) — always use ₹ and Indian/standard formatting, NEVER convert to USD ($). Do not use markdown bold asterisks (**).',
       },
-      { role: 'user', content: JSON.stringify(kpis) },
+      { role: 'user', content: JSON.stringify({ currency: 'INR (₹)', ...kpis }) },
     ]);
-    const text = String(res.content || '').trim();
+    const text = String(res.content || '').replace(/\*\*/g, '').trim();
     if (text.length < 20 || text.length > 1200) {
       return { insights: fallback, provider: 'RULE_FALLBACK' };
     }
