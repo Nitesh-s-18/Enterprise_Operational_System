@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 import {
   User,
   Department,
@@ -80,7 +80,7 @@ export async function seedDatabase({ force = false } = {}) {
   ]);
   const deptMap = Object.fromEntries(departments.map((d) => [d.code, d]));
 
-  const passwordHash = await bcrypt.hash('Password123!', 10);
+  const passwordHash = await argon2.hash('Password123!', { type: argon2.argon2id });
   const users = await User.insertMany([
     {
       name: 'Aarav Mehta',

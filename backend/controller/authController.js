@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { User, Department } from '../models/index.js';
 import { env } from '../config/env.js';
@@ -23,7 +23,7 @@ export async function register(req, res, next) {
       ? await Department.findOne({ code: departmentCode.toUpperCase() })
       : await Department.findOne({ code: 'OPS' });
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
     const user = await User.create({
       name,
       email: email.toLowerCase(),

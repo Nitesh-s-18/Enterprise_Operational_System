@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 
 const userSchema = new mongoose.Schema(
   {
@@ -21,7 +21,11 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.passwordHash);
+  try {
+    return await argon2.verify(this.passwordHash, candidatePassword);
+  } catch {
+    return false;
+  }
 };
 
 export const User = mongoose.model('User', userSchema);
