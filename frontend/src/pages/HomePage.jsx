@@ -24,7 +24,7 @@ const AGENTS = [
 
 const CAPABILITY_TAGS = [
   'LangGraph.js',
-  'Google Gemini AI',
+  'Groq AI',
   'BOM Explosion',
   'Weighted Supplier Scoring',
   'Z-Score Anomaly',

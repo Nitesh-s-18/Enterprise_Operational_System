@@ -268,7 +268,7 @@ export function OrdersPage() {
           <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 space-y-2.5">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-800">
               <Sparkles className="w-4 h-4" />
-              <span>Natural-Language Order Intake (Gemini + Fallback Validator)</span>
+              <span>Natural-Language Order Intake (Groq + Fallback Validator)</span>
             </div>
             <div className="flex gap-2">
               <input

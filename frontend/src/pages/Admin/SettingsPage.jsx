@@ -49,7 +49,7 @@ export function SettingsPage() {
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="text-xl font-bold text-slate-900">System & Governance Settings</h1>
-        <p className="text-sm text-slate-500">Configure approval thresholds, anomaly caps, safety stock Z-score, and Gemini integration</p>
+        <p className="text-sm text-slate-500">Configure approval thresholds, anomaly caps, safety stock Z-score, and Groq integration</p>
       </div>
 
       {error && <div className="p-3 bg-rose-50 border border-rose-200 text-xs text-rose-700 rounded-lg">{error}</div>}
@@ -95,7 +95,7 @@ export function SettingsPage() {
             checked={Boolean(form.geminiEnabled)}
             onChange={(e) => setForm({ ...form, geminiEnabled: e.target.checked })}
           />
-          <span>Enable Google Gemini LLM explanations & NL order parsing (falls back automatically to deterministic rules when offline)</span>
+          <span>Enable Groq LLM explanations & NL order parsing (falls back automatically to deterministic rules when offline)</span>
         </label>
 
         {isAdmin && (

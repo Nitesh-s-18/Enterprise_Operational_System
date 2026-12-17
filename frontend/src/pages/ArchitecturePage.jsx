@@ -4,7 +4,7 @@ const AI_VS_CODE_ROWS = [
   {
     module: 'Order Intake',
     codeLogic: 'Zod schema validation, duplicate order blocking, BOM explosion',
-    aiRole: 'Google Gemini parses plain-English orders into structured JSON (+ regex fallback)',
+    aiRole: 'Groq AI parses plain-English orders into structured JSON (+ regex fallback)',
   },
   {
     module: 'Inventory Agent',
@@ -14,7 +14,7 @@ const AI_VS_CODE_ROWS = [
   {
     module: 'Procurement Agent',
     codeLogic: 'Normalized weighted score (0.40 Price + 0.35 Lead + 0.25 Rating), deadline check, landed cost',
-    aiRole: 'Gemini explains vendor trade-offs in plain English; Logistic Regression predicts delay risk',
+    aiRole: 'Groq explains vendor trade-offs in plain English; Logistic Regression predicts delay risk',
   },
   {
     module: 'Transport Agent',
@@ -29,7 +29,7 @@ const AI_VS_CODE_ROWS = [
   {
     module: 'Operations & Orchestrator',
     codeLogic: 'Completion = ETA + Production Days, Slack = Due − Completion, LangGraph.js state routing',
-    aiRole: 'Gemini generates executive management summaries for human approvers (+ template fallback)',
+    aiRole: 'Groq generates executive management summaries for human approvers (+ template fallback)',
   },
 ];
 
@@ -161,7 +161,7 @@ export function ArchitecturePage() {
             </li>
             <li className="flex items-start gap-2">
               <Rocket className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-              <span><strong>LLM Fallback:</strong> Works offline via rule-based fallbacks when `GEMINI_API_KEY` is omitted.</span>
+              <span><strong>LLM Fallback:</strong> Works offline via rule-based fallbacks when `GROQ_API_KEY` is omitted.</span>
             </li>
             <li className="flex items-start gap-2">
               <Rocket className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
