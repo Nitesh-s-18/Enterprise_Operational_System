@@ -32,6 +32,13 @@ export async function seedDatabase({ force = false } = {}) {
   if (!force) {
     const existingUsers = await User.estimatedDocumentCount();
     if (existingUsers > 0) {
+      const demoEmails = ['admin@agentops.io', 'manager@agentops.io', 'director@agentops.io', 'viewer@agentops.io'];
+      const legacyFilter = { email: { $in: demoEmails }, passwordHash: /^\$2[aby]\$/ };
+      const legacyCount = await User.countDocuments(legacyFilter);
+      if (legacyCount > 0) {
+        const argonHash = await argon2.hash('Password123!', { type: argon2.argon2id });
+        await User.updateMany(legacyFilter, { $set: { passwordHash: argonHash } });
+      }
       return { seeded: false, message: 'Database already seeded' };
     }
   }
